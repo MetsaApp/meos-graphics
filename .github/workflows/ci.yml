@@ -91,6 +91,7 @@ jobs:
         with:
           go-version-file: go.mod
       - run: go run github.com/a-h/templ/cmd/templ@v0.3.865 generate
+      - run: go mod download
       - name: CLI documentation is current
         run: |
           go run ./cmd/generate-docs
