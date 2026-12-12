@@ -61,11 +61,10 @@ dev:
 
 # Full build - templ, CSS, swagger, and Go binary
 full-build: templ css swagger build
-# Local validation. GitHub Actions CI is off, so check runs what
-# .github/workflows/test.yml ran on pull requests. scripts/check.sh and the
-# pre-push hook (.githooks/pre-push) call it. The tools run pinned through
-# go run: templ and swag at their go.mod versions, golangci-lint at the
-# README's version (.golangci.yml is a v1 config).
+# Local validation: check runs what .github/workflows/ci.yml runs on pull
+# requests. scripts/check.sh and the pre-push hook (.githooks/pre-push) call
+# it. The tools run pinned through go run: templ and swag at their go.mod
+# versions, golangci-lint at v1.62.2 (.golangci.yml is a v1 config).
 TEMPL_RUN := go run github.com/a-h/templ/cmd/templ@v0.3.865
 SWAG_RUN := go run github.com/swaggo/swag/cmd/swag@v1.16.4
 GOLANGCI_LINT_RUN := go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.62.2

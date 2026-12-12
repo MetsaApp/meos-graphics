@@ -161,9 +161,9 @@ This project uses conventional commits for automatic semantic versioning:
 5. After merge, release-please will handle versioning
 
 ### Local validation
-GitHub Actions CI is off to save paid minutes, so nothing checks a pull request on GitHub. Run `scripts/check.sh` and make it pass before pushing.
+`.github/workflows/ci.yml` runs the checks on every pull request on GitHub-hosted runners, and `ci-ok` is the one check to wait for. Run `scripts/check.sh` before pushing; it runs the same checks locally.
 
-- `scripts/check.sh` is `make check`, the steps `.github/workflows/test.yml` ran: templ generate, go build, go test, golangci-lint, and the CLI and Swagger docs are current. It runs the Go toolchain go.mod names. There is no slow suite, so there is no `--full`.
+- `scripts/check.sh` is `make check`, the steps `.github/workflows/ci.yml` runs: templ generate, go build, go test, golangci-lint, and the CLI and Swagger docs are current. It runs the Go toolchain go.mod names. There is no slow suite, so there is no `--full`.
 - The pre-push hook (`.githooks/pre-push`) runs `scripts/check.sh`. Claude Code sessions turn it on at start; humans turn it on once with `git config core.hooksPath .githooks`. `git push --no-verify` skips it.
 
 ### Release Automation
