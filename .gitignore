@@ -45,7 +45,3 @@ web/static/css/styles.css
 # Node modules
 node_modules/
 package-lock.json
-
-# Lefthook
-.lefthook/
-lefthook.log

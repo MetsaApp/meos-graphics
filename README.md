@@ -239,67 +239,6 @@ The application follows Go best practices with clear separation of concerns:
 
 ## Development
 
-### Pre-commit Hooks
-
-This project uses [Lefthook](https://github.com/evilmartians/lefthook) for pre-commit hooks to ensure code quality before commits are made.
-
-#### Installation
-
-1. Install Lefthook:
-   ```bash
-   # Using Go
-   go install github.com/evilmartians/lefthook@latest
-   
-   # Or using Homebrew (macOS)
-   brew install lefthook
-   
-   # Or download binary from releases
-   # https://github.com/evilmartians/lefthook/releases
-   ```
-
-2. Install golangci-lint (required for linting):
-   ```bash
-   # Binary installation (recommended)
-   curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin v1.62.2
-   
-   # See https://golangci-lint.run/usage/install/#local-installation for other methods
-   ```
-
-3. Install the git hooks:
-   ```bash
-   lefthook install
-   ```
-
-#### What Gets Checked
-
-The pre-commit hooks run the following checks in parallel:
-- **Build**: Ensures the code compiles (`go build`)
-- **Test**: Runs all unit tests (`go test`)
-- **Lint**: Runs golangci-lint with project settings
-- **Docs**: Ensures CLI documentation is up-to-date
-
-#### Bypassing Hooks
-
-If you need to bypass the hooks temporarily:
-```bash
-# Skip all hooks
-git commit --no-verify
-
-# Skip specific hooks using tags
-LEFTHOOK_EXCLUDE=lint,test git commit
-```
-
-#### Running Hooks Manually
-
-You can run the hooks manually without committing:
-```bash
-# Run all pre-commit hooks
-lefthook run pre-commit
-
-# Run specific hooks by tag
-lefthook run pre-commit --tags=build,test
-```
-
 ### Updating Documentation
 
 This project has two types of automatically generated documentation that must be kept up-to-date:
@@ -330,7 +269,7 @@ The generated files are:
 - `docs/swagger.json` - OpenAPI specification in JSON
 - `docs/swagger.yaml` - OpenAPI specification in YAML
 
-**Important**: `scripts/check.sh` (run by the pre-push hook) and the pre-commit hooks validate that all documentation is up-to-date. If you:
+The `docs-drift` job in CI and `make check` fail when the generated documentation is out of date. If you:
 - Add or modify command-line flags → regenerate CLI docs
 - Add or modify API endpoints → regenerate Swagger docs
 - Change API request/response types → regenerate Swagger docs

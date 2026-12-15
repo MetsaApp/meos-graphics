@@ -1,0 +1,125 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      go: ${{ steps.diff.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != pull_request ]; then
+            printf 'go=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$files"
+          go=false
+          if printf '%s\n' "$files" | grep -qvE '\.md$|^LICENSE$|^\.claude/|^\.release-please-manifest\.json$|^release-please-config\.json$|^\.github/workflows/(pr-title|release-please)\.yml$'; then go=true; fi
+          printf 'go=%s\n' "$go" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go run github.com/a-h/templ/cmd/templ@v0.3.865 generate
+      - run: go build ./...
+      - run: go test ./...
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go run github.com/a-h/templ/cmd/templ@v0.3.865 generate
+      - run: go run github.com/golangci/golangci-lint/cmd/golangci-lint@v1.62.2 run --timeout=5m
+
+  docs-drift:
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+      - run: go run github.com/a-h/templ/cmd/templ@v0.3.865 generate
+      - run: go mod download
+      - name: CLI documentation is current
+        run: |
+          go run ./cmd/generate-docs
+          git diff --exit-code docs/CLI_FLAGS.md || { echo "::error::docs/CLI_FLAGS.md is out of date: commit what go run ./cmd/generate-docs wrote"; exit 1; }
+      - name: Swagger documentation is current
+        run: |
+          echo "package main" > doc.go
+          status=0
+          go run github.com/swaggo/swag/cmd/swag@v1.16.4 init -g cmd/meos-graphics/main.go --parseDependency --parseInternal || status=$?
+          rm -f doc.go
+          [ "$status" -eq 0 ]
+          ./scripts/validate-swagger.sh
+          git diff --exit-code docs/swagger.json docs/swagger.yaml docs/docs.go || { echo "::error::the Swagger docs are out of date: commit what swag init wrote"; exit 1; }
+
+  ci-ok:
+    if: always()
+    needs: [changes, test, lint, docs-drift]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          bad=$(printf '%s' "$NEEDS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          if [ -n "$bad" ]; then
+            echo "::error::failed or cancelled: $bad"
+            exit 1
+          fi
